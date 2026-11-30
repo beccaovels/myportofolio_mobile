@@ -145,6 +145,36 @@ class ApiClient {
     );
   }
 
+  /// `PATCH /api/v1/education/<id>/` with the token (owner only).
+  ///
+  /// PATCH (not PUT) so Django keeps any field this body doesn't carry; the
+  /// form sends all of them anyway. The id goes in the URL, never the body.
+  Future<Education> updateEducation(
+    String id,
+    Education education, {
+    required String token,
+  }) async {
+    final response = await _client.patch(
+      _uri('/api/v1/education/$id/'),
+      headers: {..._jsonHeaders, 'Authorization': 'Token $token'},
+      body: jsonEncode(education.toJson()),
+    );
+    _ensureSuccess(response);
+    return Education.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  /// `DELETE /api/v1/education/<id>/` with the token (owner only).
+  /// Django answers `204 No Content`, so there is nothing to parse.
+  Future<void> deleteEducation(String id, {required String token}) async {
+    final response = await _client.delete(
+      _uri('/api/v1/education/$id/'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Token $token'},
+    );
+    _ensureSuccess(response);
+  }
+
   /// `POST /api/v1/auth/token/`: exchanges username + password for a token.
   Future<String> obtainToken(String username, String password) async {
     final response = await _client.post(

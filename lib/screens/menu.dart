@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -44,6 +45,12 @@ class MyHomePage extends StatelessWidget {
       action: _openExperienceForm,
     ),
     ItemHomepage(
+      "View Education",
+      Icons.menu_book,
+      Colors.indigo,
+      action: _openEducationList,
+    ),
+    ItemHomepage(
       "Add Education",
       Icons.school,
       Colors.teal,
@@ -63,12 +70,17 @@ class MyHomePage extends StatelessWidget {
   static Future<void> _openExperienceForm(BuildContext context) =>
       pushIfLoggedIn(context, const ExperienceFormPage());
 
-  /// Local form from Assignment 8 (not connected to the API yet).
-  static Future<void> _openEducationForm(BuildContext context) =>
+  /// Public: anyone can browse the education list (Assignment 9).
+  static Future<void> _openEducationList(BuildContext context) =>
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const EducationFormPage()),
+        MaterialPageRoute(builder: (_) => const EducationListScreen()),
       );
+
+  /// Protected: the Assignment 8 form now POSTs to the API with the token,
+  /// so it asks the user to log in first, like Add Experience.
+  static Future<void> _openEducationForm(BuildContext context) =>
+      pushIfLoggedIn(context, const EducationFormPage());
 
   /// Revokes the token and tells the user what happened.
   static Future<void> _logout(BuildContext context) async {

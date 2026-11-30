@@ -76,8 +76,13 @@ void main() {
     });
 
     test('grid never has more columns than cards (no empty slot)', () {
-      expect(MyHomePage.gridColumnsFor(826), MyHomePage.items.length);
-      expect(MyHomePage.gridColumnsFor(1280), MyHomePage.items.length);
+      // Wide screens use 4 columns, but never more than there are cards.
+      // With 5 cards (Assignment 9 added View Education) that's 4.
+      for (final width in [826.0, 1280.0]) {
+        final columns = MyHomePage.gridColumnsFor(width);
+        expect(columns, lessThanOrEqualTo(MyHomePage.items.length));
+        expect(columns, 4);
+      }
     });
 
     const sizes = {

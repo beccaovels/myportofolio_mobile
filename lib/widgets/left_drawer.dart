@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
@@ -13,9 +14,10 @@ import 'package:provider/provider.dart';
 ///
 /// - **Home** clears the navigation stack and makes [MyHomePage] the only
 ///   route again, so there is never a stray Back arrow on the home screen.
-/// - **View Experience** / **Add Experience** / **Add Education** replace
-///   the current page, so switching pages through the drawer doesn't pile
-///   up routes. **Add Experience** asks the user to log in first.
+/// - **View Experience** / **Add Experience** / **View Education** /
+///   **Add Education** replace the current page, so switching pages through
+///   the drawer doesn't pile up routes. Both **Add** options ask the user to
+///   log in first, because they write to the API with the token.
 /// - **Login** or **Logout** is shown depending on [AuthState]; the drawer
 ///   rebuilds automatically because it watches [AuthState].
 class LeftDrawer extends StatelessWidget {
@@ -121,9 +123,14 @@ class LeftDrawer extends StatelessWidget {
                 _replaceIfLoggedIn(context, const ExperienceFormPage()),
           ),
           ListTile(
+            leading: const Icon(Icons.menu_book_outlined),
+            title: const Text('View Education'),
+            onTap: () => _replaceWith(context, const EducationListScreen()),
+          ),
+          ListTile(
             leading: const Icon(Icons.school_outlined),
             title: const Text('Add Education'),
-            onTap: () => _replaceWith(context, const EducationFormPage()),
+            onTap: () => _replaceIfLoggedIn(context, const EducationFormPage()),
           ),
           const Divider(),
           if (isLoggedIn)

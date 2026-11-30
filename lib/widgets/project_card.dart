@@ -24,7 +24,7 @@ class ItemCard extends StatelessWidget {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
-              SnackBar(content: Text("You pressed the ${item.name} button!")),
+              SnackBar(content: Text('You pressed the ${item.name} button!')),
             );
 
           // Screens are opened with push (not pushReplacement), so the home

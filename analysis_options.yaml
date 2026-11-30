@@ -33,8 +33,20 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
-    # avoid_print: false  # Uncomment to disable the `avoid_print` rule
-    # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+    # Assignment 9: a few stricter rules on top of flutter_lints.
+    # Locals that never change must be final (intent is clear at a glance).
+    - prefer_final_locals
+    # A Future that isn't awaited must be wrapped in unawaited(), so a
+    # forgotten `await` (and its lost error) can't slip through.
+    - unawaited_futures
+    # Every function/method states its return type.
+    - always_declare_return_types
+    # Imports sorted: dart:, then package:, then relative.
+    - directives_ordering
+    # `super.key` instead of `Key? key` + `: super(key: key)`.
+    - use_super_parameters
+    # Single quotes everywhere, like most of the codebase already does.
+    - prefer_single_quotes
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

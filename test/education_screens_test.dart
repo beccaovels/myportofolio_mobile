@@ -372,4 +372,182 @@ void main() {
       );
     });
   });
+  group('education edit and delete (logged in)', () {
+    /// Logs in from the drawer, opens View Education and the first entry.
+    Future<void> openDetailLoggedIn(
+      WidgetTester tester,
+      FakeBackend backend,
+    ) async {
+      await tester.pumpWidget(MyApp(apiClient: backend.apiClient));
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Login'));
+      await tester.pumpAndSettle();
+      await logIn(tester);
+      await tester.ensureVisible(find.text('View Education'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View Education'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Universitas Indonesia'));
+      await tester.pumpAndSettle();
+      // The login SnackBar sits over the bottom of the screen (where Save
+      // is on the 800x600 test window); remove it so taps reach the form.
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
+
+    const id = '33333333-3333-3333-3333-333333333333';
+
+    Iterable<dynamic> writesTo(FakeBackend backend, String method) =>
+        backend.requests.where(
+          (r) => r.method == method && r.url.path == '/api/v1/education/$id/',
+        );
+
+    testWidgets('logged out: the detail has no Edit or Delete', (tester) async {
+      await tapHomeCard(
+        tester,
+        FakeBackend(educations: [educationJson()]),
+        'View Education',
+      );
+      await tester.tap(find.text('Universitas Indonesia'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('editEducationButton')), findsNothing);
+      expect(find.byKey(const Key('deleteEducationButton')), findsNothing);
+    });
+
+    testWidgets('Edit opens the form prefilled and PATCHes the entry', (
+      tester,
+    ) async {
+      final backend = FakeBackend(educations: [educationJson()]);
+      await openDetailLoggedIn(tester, backend);
+
+      await tester.tap(find.byKey(const Key('editEducationButton')));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Education'), findsOneWidget);
+      expect(find.text('S1 Ilmu Komputer KKI'), findsOneWidget); // prefilled
+      expect(find.text('18 Aug 2025'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('institutionField')),
+        'Universitas Indonesia (Depok)',
+      );
+      // Let the focused field finish scrolling itself into view first;
+      // otherwise it scrolls back over the Save button after we scroll down.
+      await tester.pumpAndSettle();
+      await pressSave(tester);
+
+      final patch = writesTo(backend, 'PATCH').single;
+      expect(patch.headers['Authorization'], 'Token ${FakeBackend.token}');
+      final body = jsonDecode(patch.body) as Map<String, dynamic>;
+      expect(body['institution'], 'Universitas Indonesia (Depok)');
+      expect(body['started_at'], '2025-08-18'); // unchanged date, same day
+      expect(body.containsKey('id'), isFalse); // the id is in the URL
+
+      // Back on the reloaded list, which shows the new name.
+      expect(find.byType(EducationListScreen), findsOneWidget);
+      expect(find.text('Universitas Indonesia (Depok)'), findsOneWidget);
+      expect(educationGets(backend), 2);
+    });
+
+    testWidgets('Delete asks first; Cancel sends nothing', (tester) async {
+      final backend = FakeBackend(educations: [educationJson()]);
+      await openDetailLoggedIn(tester, backend);
+
+      await tester.tap(find.byKey(const Key('deleteEducationButton')));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete education?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(writesTo(backend, 'DELETE'), isEmpty);
+      expect(find.byType(EducationDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('confirmed Delete sends DELETE and the list reloads', (
+      tester,
+    ) async {
+      final backend = FakeBackend(educations: [educationJson()]);
+      await openDetailLoggedIn(tester, backend);
+
+      await tester.tap(find.byKey(const Key('deleteEducationButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirmDeleteButton')));
+      await tester.pumpAndSettle();
+
+      final delete = writesTo(backend, 'DELETE').single;
+      expect(delete.headers['Authorization'], 'Token ${FakeBackend.token}');
+      expect(find.byType(EducationListScreen), findsOneWidget);
+      expect(find.text('No education records yet.'), findsOneWidget);
+      expect(find.text('Universitas Indonesia was deleted.'), findsOneWidget);
+    });
+
+    testWidgets('a 403 on Delete shows the message and keeps the entry', (
+      tester,
+    ) async {
+      final backend = FakeBackend(
+        educations: [educationJson()],
+        educationWriteStatus: 403,
+      );
+      await openDetailLoggedIn(tester, backend);
+
+      await tester.tap(find.byKey(const Key('deleteEducationButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirmDeleteButton')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          "Could not delete (403): You don't have permission to do that.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(EducationDetailScreen), findsOneWidget);
+      expect(backend.educations, hasLength(1));
+    });
+
+    testWidgets('a 401 on Delete clears the session, re-login retries', (
+      tester,
+    ) async {
+      final backend = FakeBackend(
+        educations: [educationJson()],
+        rejectNextEducationWrite: true,
+      );
+      await openDetailLoggedIn(tester, backend);
+
+      await tester.tap(find.byKey(const Key('deleteEducationButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirmDeleteButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(authOf(tester, find.byType(LoginScreen)).isLoggedIn, isFalse);
+
+      await logIn(tester);
+
+      expect(writesTo(backend, 'DELETE'), hasLength(2));
+      expect(find.text('No education records yet.'), findsOneWidget);
+    });
+
+    testWidgets('a 401 on Edit clears the session, re-login retries', (
+      tester,
+    ) async {
+      final backend = FakeBackend(
+        educations: [educationJson()],
+        rejectNextEducationWrite: true,
+      );
+      await openDetailLoggedIn(tester, backend);
+      await tester.tap(find.byKey(const Key('editEducationButton')));
+      await tester.pumpAndSettle();
+      await pressSave(tester);
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await logIn(tester);
+
+      expect(writesTo(backend, 'PATCH'), hasLength(2));
+      expect(find.byType(EducationListScreen), findsOneWidget);
+    });
+  });
 }

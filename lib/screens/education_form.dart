@@ -12,7 +12,8 @@ import 'package:provider/provider.dart';
 /// Screen with a form for adding an education entry to the portfolio.
 ///
 /// Assignment 8 built the form (local only); Assignment 9 connects it to
-/// `POST /api/v1/education/` with the login token.
+/// `POST /api/v1/education/` with the login token. Given an [initial]
+/// entry, the same form edits it with `PATCH /api/v1/education/<id>/`.
 ///
 /// The fields mirror the Django `Education` model of the portfolio website:
 /// `institution` (max 255), optional `program` (max 255), `level` (choice),
@@ -23,7 +24,10 @@ import 'package:provider/provider.dart';
 /// "currently studying" switch and the sending state change while the user
 /// fills in the form.
 class EducationFormPage extends StatefulWidget {
-  const EducationFormPage({this.returnResult = false, super.key});
+  const EducationFormPage({this.returnResult = false, this.initial, super.key});
+
+  /// The entry to edit, or `null` to add a new one.
+  final Education? initial;
 
   /// `true` when opened from [EducationListScreen]: "View list" then pops
   /// back with `true` so that list refreshes. Otherwise (Home card or
@@ -71,13 +75,39 @@ class _EducationFormPageState extends State<EducationFormPage> {
   /// a double tap can't create two entries.
   bool _isSubmitting = false;
 
+  /// Edit mode: the form was opened with an existing entry.
+  bool get _isEditing => widget.initial != null;
+
   @override
   void initState() {
     super.initState();
+    final initial = widget.initial;
+    if (initial != null) _prefill(initial);
     // Guard on open too, not only at the entry points: the form could be
     // reached some other way (deep link, a future screen). Navigation isn't
     // allowed during initState, so wait until the first frame is built.
     WidgetsBinding.instance.addPostFrameCallback((_) => _requireLogin());
+  }
+
+  /// Edit mode: put the stored values into the fields. Optional values that
+  /// are `null` become empty fields (they're sent back as `null` again).
+  void _prefill(Education education) {
+    _institutionController.text = education.institution;
+    _programController.text = education.program ?? '';
+    _descriptionController.text = education.description;
+    _logoController.text = education.logo ?? '';
+    // An unknown level (not in the map) would crash the dropdown, so fall
+    // back to the first choice.
+    _level = Education.levels.containsKey(education.level)
+        ? education.level
+        : Education.levels.keys.first;
+    _startDate = education.startedAt;
+    _startDateController.text = formatDate(education.startedAt);
+    _endDate = education.endedAt;
+    _isOngoing = education.isOngoing;
+    if (education.endedAt != null) {
+      _endDateController.text = formatDate(education.endedAt!);
+    }
   }
 
   /// Asks for login if needed; leaves the form if the user backs out.
@@ -155,7 +185,15 @@ class _EducationFormPageState extends State<EducationFormPage> {
     endedAt: _isOngoing ? null : _endDate,
   );
 
-  /// Validates, makes sure the user is logged in, then POSTs to the API.
+  /// POST for a new entry, PATCH (to the entry's URL) when editing.
+  Future<Education> _send(ApiClient api, String token) {
+    final education = _buildEducation();
+    final initial = widget.initial;
+    if (initial == null) return api.createEducation(education, token: token);
+    return api.updateEducation(initial.id!, education, token: token);
+  }
+
+  /// Validates, makes sure the user is logged in, then saves to the API.
   ///
   /// On 401 (token expired or revoked in Django Admin) the session is
   /// cleared, the user logs in again, and the request is retried **once**
@@ -176,7 +214,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
     Education? saved;
     var sessionExpired = false;
     try {
-      saved = await api.createEducation(_buildEducation(), token: auth.token!);
+      saved = await _send(api, auth.token!);
     } on ApiException catch (error) {
       if (error.statusCode == 401 && !isRetry) {
         sessionExpired = true;
@@ -204,7 +242,13 @@ class _EducationFormPageState extends State<EducationFormPage> {
       _showSnackBar('Your session expired. Please log in again.');
       await _submit(isRetry: true);
     } else if (saved != null) {
-      await _showSavedDialog(saved);
+      if (_isEditing) {
+        // Back to the detail screen with the server's version of the entry;
+        // it refreshes the list from there.
+        Navigator.pop(context, saved);
+      } else {
+        await _showSavedDialog(saved);
+      }
     }
   }
 
@@ -315,16 +359,18 @@ class _EducationFormPageState extends State<EducationFormPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Add Education',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          _isEditing ? 'Edit Education' : 'Add Education',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         // Same colors as the home screen AppBar.
         backgroundColor: colorScheme.primary,
         foregroundColor: Colors.white,
       ),
-      drawer: const LeftDrawer(),
+      // No drawer while editing: leaving through it would drop the edit
+      // without the detail screen knowing; Back is the only way out.
+      drawer: _isEditing ? null : const LeftDrawer(),
       body: Form(
         key: _formKey,
         autovalidateMode: _submitted
@@ -495,7 +541,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.save),
-                    label: const Text('Save'),
+                    label: Text(_isEditing ? 'Save changes' : 'Save'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colorScheme.primary,
                       foregroundColor: Colors.white,

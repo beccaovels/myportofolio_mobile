@@ -1,6 +1,7 @@
 // Shared helpers for widget tests: a fake Django backend built on
 // package:http's MockClient, so no test ever touches the network.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,7 @@ final class FakeBackend {
     this.educationListStatus = 200,
     this.educationWriteStatus,
     this.rejectNextEducationWrite = false,
+    this.throwOnEducationWrite = false,
   });
 
   List<Map<String, dynamic>> educations;
@@ -89,6 +91,14 @@ final class FakeBackend {
   /// Answers the next education write with 401, as if the token had been
   /// deleted in Django Admin; later writes succeed again (after re-login).
   bool rejectNextEducationWrite;
+
+  /// Education writes throw like `http` does when the server can't be
+  /// reached (no connection, DNS failure, PWS down).
+  bool throwOnEducationWrite;
+
+  /// When set, the education GET waits for this to complete, so a test
+  /// can look at the loading state before the data arrives.
+  Completer<void>? educationListGate;
 
   List<Map<String, dynamic>> experiences;
   int listStatus;
@@ -132,6 +142,7 @@ final class FakeBackend {
       }, 201);
     }
     if (path.startsWith('/api/v1/education/')) {
+      if (request.method == 'GET') await educationListGate?.future;
       return _handleEducation(request, path);
     }
     if (path == '/api/v1/auth/token/') {
@@ -158,6 +169,9 @@ final class FakeBackend {
       return _json(educations, 200);
     }
 
+    if (throwOnEducationWrite) {
+      throw http.ClientException('Connection refused', request.url);
+    }
     // Writes: same checks as Django, in the same order (auth, then rules).
     if (request.headers['Authorization'] != 'Token $token' ||
         rejectNextEducationWrite) {

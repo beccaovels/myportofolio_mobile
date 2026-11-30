@@ -1,5 +1,7 @@
 # MyPortfolio Mobile
 
+[![CI](https://github.com/beccaovels/myportofolio_mobile/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/beccaovels/myportofolio_mobile/actions/workflows/main.yaml)
+
 A Flutter mobile app for my personal portfolio. It is the mobile companion to the Django portfolio website built in the Platform-Based Programming (PBP) course, Faculty of Computer Science, Universitas Indonesia, Odd Semester 2026/2027.
 
 | | |
@@ -11,22 +13,26 @@ A Flutter mobile app for my personal portfolio. It is the mobile companion to th
 ## Features
 
 - **Owner identity:** three information cards showing my NPM, full name and PBP class.
-- **Action menu:** View Experience (blue), Add Experience (green), Add Education (teal) and Logout (red), each with its own icon and color.
+- **Action menu:** View Experience (blue), Add Experience (green), View Education (indigo), Add Education (teal) and Logout (red), each with its own icon and color.
 - **Interactive feedback:** tapping a card shows a SnackBar saying `You pressed the [Button Name] button!`.
 - **Live data from Django (Tutorial 10):** the experience list and detail screens load real data from my Django REST API (`GET /api/v1/experience/`), with loading, error (Retry) and empty states and pull-to-refresh.
 - **Token login (Tutorial 10):** logging in exchanges my Django username and password for a token (`POST /api/v1/auth/token/`). Adding an experience is protected: if I'm not logged in, the app asks me to log in first, then posts the form with `Authorization: Token <key>`. Logout revokes the token on the server.
+- **Education from Django (Assignment 9):** the Education list and detail screens load `GET /api/v1/education/` (public), with loading, error (Retry) and empty states and pull-to-refresh. The detail screen shows every field, including the logo (with a fallback icon if the image can't load).
+- **Education form connected to the API (Assignment 9):** my Assignment 8 form now asks me to log in first, then POSTs with `Authorization: Token <key>`. If the token was revoked (401), the app logs me out, asks me to log in again and retries once. Other errors (400, 403, offline) show a SnackBar with a readable message.
+- **Edit and delete (Assignment 9):** when logged in, the Education detail screen has Edit (the same form prefilled, saved with `PATCH`) and Delete (confirm dialog, then `DELETE`). The list refreshes afterwards.
 - **CI/CD (Tutorial 10):** GitHub Actions checks formatting, runs `flutter analyze` and the tests, then builds a release APK that can be downloaded from the run.
 - **Responsive layout:** the page scrolls on short screens, the information cards share the width equally so long text wraps, the action grid switches between 2, 3 and 4 columns depending on screen width, and on web or tablet the content is centered with a maximum width.
-- **Tested:** widget tests cover the identity cards, card colors, SnackBars, and layout at four screen sizes.
+- **Tested:** 85 tests (`flutter test`) cover the home screen, the forms, the models, `ApiClient`, `AuthState` and every Experience/Education screen state. All HTTP goes to a fake backend built on `MockClient`, so the tests never touch the network.
+- **Stricter lints (Assignment 9):** `prefer_final_locals`, `unawaited_futures`, `always_declare_return_types`, `directives_ordering`, `use_super_parameters` and `prefer_single_quotes` on top of `flutter_lints`, with 0 issues.
 
 ## Tech Stack
 
 - [Flutter](https://flutter.dev) 3.50 (stable), Dart 3.14
 - [`material_ui`](https://pub.dev/packages/material_ui), the Material widgets package that replaces the deprecated `package:flutter/material.dart` import from Flutter 3.50 onwards
-- `http` (API calls), `provider` (shares `ApiClient` and `AuthState` across screens), `json_annotation` + `json_serializable` + `build_runner` (generated JSON code for the `Experience` model)
-- `flutter_test` and `flutter_lints` for testing and static analysis; `package:http/testing.dart` `MockClient` so tests never call the real server
+- `http` (API calls), `provider` (shares `ApiClient` and `AuthState` across screens), `json_annotation` + `json_serializable` + `build_runner` (generated JSON code for the `Experience` and `Education` models)
+- `flutter_test` and `flutter_lints` (plus six stricter rules in `analysis_options.yaml`) for testing and static analysis; `package:http/testing.dart` `MockClient` so tests never call the real server
 - GitHub Actions with [`very_good_workflows`](https://github.com/VeryGoodOpenSource/very_good_workflows)
-- Backend: my Django portfolio ([beccaovels/myportofolio](https://github.com/beccaovels/myportofolio)) with Django REST Framework token auth and `django-cors-headers`
+- Backend: my Django portfolio ([beccaovels/myportofolio](https://github.com/beccaovels/myportofolio)) with Django REST Framework token auth and `django-cors-headers`, deployed at <https://rebecca-love-myportofolio.pws.cs.ui.ac.id> (API under `/api/v1/`)
 
 ## Getting Started
 
@@ -46,7 +52,7 @@ dart run build_runner build --delete-conflicting-outputs   # generates lib/model
 flutter run -d chrome      # or: flutter run (picks a connected device)
 ```
 
-`*.g.dart` files are generated, so they are not committed. Run `build_runner` again after changing a model.
+`*.g.dart` files are generated, so they are not committed. Run `build_runner` again after changing a model. If you skip it, the app won't compile (`education.g.dart` / `experience.g.dart` missing).
 
 ### Run against the Django backend
 
@@ -59,21 +65,43 @@ The API address comes from `--dart-define=API_BASE_URL=...` (see `lib/config.dar
 | Physical Android phone (USB) | `python manage.py runserver` | `adb reverse tcp:8000 tcp:8000`, then `flutter run --dart-define=API_BASE_URL=http://localhost:8000` |
 | Deployed backend (PWS) | (already running) | `flutter run --dart-define=API_BASE_URL=https://rebecca-love-myportofolio.pws.cs.ui.ac.id` |
 
-Viewing experiences needs no login. To add one, log in with the Django **superuser** account (only the portfolio owner can create experiences).
+**Backend for end-to-end testing:**
+
+- Repo: <https://github.com/beccaovels/myportofolio> (the Education API was merged into `main` in PR #18)
+- Deployed API: <https://rebecca-love-myportofolio.pws.cs.ui.ac.id/api/v1/education/>
+
+To run the backend locally: `python manage.py migrate`, then `python manage.py createsuperuser`, then `python manage.py runserver`.
+
+Viewing needs no login. **Writing (add, edit, delete) needs the Django superuser account**, because the API only lets the portfolio owner (`is_superuser`) change content. Logging in with a regular user works, but every write then gets `403`.
 
 | Method | Path | Auth | Used for |
 |---|---|---|---|
 | GET | `/api/v1/experience/` | Public | Experience list |
 | POST | `/api/v1/experience/` | `Authorization: Token <key>` (superuser) | Add Experience form |
+| GET | `/api/v1/education/` | Public | Education list |
+| GET | `/api/v1/education/<uuid>/` | Public | Education detail (API) |
+| POST | `/api/v1/education/` | `Authorization: Token <key>` (superuser) | Add Education form (201) |
+| PATCH | `/api/v1/education/<uuid>/` | `Authorization: Token <key>` (superuser) | Edit on the detail screen (200) |
+| DELETE | `/api/v1/education/<uuid>/` | `Authorization: Token <key>` (superuser) | Delete on the detail screen (204) |
 | POST | `/api/v1/auth/token/` | Public | Login (username + password -> token) |
 | POST | `/api/v1/auth/logout/` | `Authorization: Token <key>` | Logout (revokes the token, 204) |
+
+Without a token, writes get `401`; with a non-owner token they get `403`; a bad body (e.g. end date before start date, or a level label like `High School` instead of `high_school`) gets `400` with the field error.
+
+#### How to test the 401 flow
+
+1. Run the app and log in with the superuser.
+2. In Django Admin (`/admin/`), open **Auth Token > Tokens** and delete that user's token (this is what an expired/revoked session looks like).
+3. In the app, fill in **Add Education** and press **Save**.
+4. The app shows "Your session expired. Please log in again.", clears the login, and opens the Login screen.
+5. Log in again. The same entry is sent once more with the new token and the confirmation dialog appears.
 
 ### Quality checks
 
 ```bash
-dart format --set-exit-if-changed lib test   # expected: 0 changed
-flutter analyze                              # expected: No issues found!
-flutter test                                 # expected: All tests passed!
+dart format --output=none --set-exit-if-changed .   # expected: 0 changed
+flutter analyze                                      # expected: No issues found!
+flutter test                                         # expected: +85: All tests passed!
 ```
 
 ### CI/CD
@@ -92,16 +120,19 @@ lib/
 ├── main.dart                        # Entry point: MultiProvider (ApiClient, AuthState) + MaterialApp
 ├── config.dart                      # API_BASE_URL (--dart-define, default http://10.0.2.2:8000)
 ├── models/
-│   └── experience.dart              # @JsonSerializable Experience (+ generated experience.g.dart)
+│   ├── experience.dart              # @JsonSerializable Experience (+ generated experience.g.dart)
+│   └── education.dart               # @JsonSerializable Education: level keys, yyyy-MM-dd dates (+ education.g.dart)
 ├── services/
-│   ├── api_client.dart              # HTTP calls: list/create experience, token login/logout, ApiException
+│   ├── api_client.dart              # HTTP calls: experience, education CRUD, token login/logout, ApiException
 │   └── auth_state.dart              # ChangeNotifier holding the login token
 ├── screens/
 │   ├── menu.dart                    # Home screen: MyHomePage, InfoCard, ItemHomepage
 │   ├── experience_list_screen.dart  # FutureBuilder list with loading/error/empty states
 │   ├── experience_detail_screen.dart
 │   ├── experience_form.dart         # Add Experience form, POSTs with the token
-│   ├── education_form.dart          # Add Education form (Assignment 8, local only)
+│   ├── education_list_screen.dart   # Education FutureBuilder list + guarded Add button
+│   ├── education_detail_screen.dart # All Education fields + Edit/Delete when logged in
+│   ├── education_form.dart          # Add/Edit Education form: POST or PATCH with the token, 401 retry
 │   └── login_screen.dart
 ├── widgets/
 │   ├── left_drawer.dart             # Shared drawer with Login/Logout
@@ -112,7 +143,9 @@ lib/
 test/
 ├── test_helpers.dart                # Fake Django backend (MockClient)
 ├── widget_test.dart                 # Home screen
-├── education_form_test.dart         # Education form
+├── education_form_test.dart         # Education form validators, navigation, dialog
+├── education_test.dart              # Education model JSON + ApiClient education calls
+├── education_screens_test.dart      # Education list/detail states, guard, POST/PATCH/DELETE, 400/401/403
 ├── api_client_test.dart             # Experience model, ApiClient, AuthState
 └── experience_test.dart             # List/detail states, login guard, form POST, drawer
 .github/workflows/main.yaml          # CI (very_good_workflows) + release APK artifact
@@ -124,8 +157,9 @@ test/
 |---|---|---|
 | Tutorial 08 | Basic Flutter | Project setup, split `menu.dart` from `main.dart`, `MyHomePage` as a `StatelessWidget`, `InfoCard` and `ItemCard` |
 | Assignment 7 | Basic Flutter for my own portfolio | Own identity, a distinct color per action card, responsive layout, `material_ui` migration, docstrings, widget tests |
-| Tutorial 09 / Assignment 8 | Navigation, layouts, forms and input elements | *Coming next* |
+| Tutorial 09 / Assignment 8 | Navigation, layouts, forms and input elements | `LeftDrawer`, Add Education form with validators, date pickers and a "currently studying" switch, `pushAndRemoveUntil` for Home, form tests |
 | Tutorial 10 | Backend integration, authentication and CI/CD | Experience list/detail from the Django API, token login with `AuthState` + `provider`, login guard on Add Experience, form POST with `Authorization: Token`, GitHub Actions CI and release APK, `MockClient` tests |
+| Assignment 9 | Backend integration for my own section (Education) | Django Education API (GET/POST/PATCH/DELETE), `Education` model with `json_serializable`, list/detail screens, A8 form POSTs with the token and handles 401, Edit/Delete, stricter lints, 85 tests, CI badge |
 
 ### Assignment 7
 
@@ -196,17 +230,49 @@ test/
 
    One value my form rejects is a logo URL like `ui.ac.id`, because my Django `URLField` expects a full `http://` or `https://` link. I did set `keyboardType: TextInputType.url` on that field, but that only changes which keyboard shows up (one with `/` and `.com`). It doesn't stop anyone from typing or pasting whatever they want, and on Chrome there isn't even a special keyboard. It's the same with dates: the date picker makes sure the date itself is valid, but it doesn't know my end date can't be before my start date. Rules like that can only be checked by a validator, which is why I have `optionalUrl` and `endDateAfterStart` in `lib/utils/form_validators.dart`.
 
+### Assignment 9
+
+1. **Why do we use `@JsonSerializable(fieldRename: FieldRename.snake)` and `@JsonKey(includeToJson: false)` instead of sending raw `Map<String, dynamic>` objects directly from widgets? Explain one bug this prevented or would prevent in your section's model.**
+   With a raw `Map`, every key is just a string I type by hand, like `data['started_at']`, and Dart has no idea what's inside. If I typo a key or the type is wrong, nothing complains until the app crashes or, worse, the server just rejects it. With `Education` I get real fields (`education.startedAt` is a `DateTime`), and `@JsonSerializable(fieldRename: FieldRename.snake)` makes the generated code map them to Django's snake_case keys for me, so I never type `"started_at"` myself. `@JsonKey(includeToJson: false)` on `id` means the server-generated id is read from responses but never sent back. And my widgets never build a Map at all: the form builds an `Education` and calls `ApiClient.createEducation()` / `updateEducation()`, and only `ApiClient` calls `toJson()`. The model is also the one place where I decide *how* each field goes to and from JSON, and Education showed me why that matters. There were three traps that a raw Map would have let through (my Django tests in `tests_api.py` check that the server really rejects the first two):
+   - **Dates.** My Experience model sends dates as `toUtc().toIso8601String()`, so at first I wanted to copy that. But Education's `started_at` is a `DateField`, not a `DateTimeField`. The date picker gives local midnight, and in Jakarta (UTC+7) 18 Aug 00:00 becomes `2025-08-17T17:00:00.000Z`, which is the *previous day*. On top of that, DRF's `DateField` doesn't even accept a datetime string, it just answers 400. So `education.dart` has `_dateToJson`, which sends `yyyy-MM-dd` from the local date, and there's a test for it.
+   - **Level.** My Assignment 8 form stored the label (`'High School'`), but Django's choices are keys (`high_school`), so Django would answer 400 "not a valid choice". Now `Education.levels` maps key → label: the dropdown shows the label but the value I send is the key.
+   - **`id`.** The id is created by the server, so it shouldn't be in the POST body (on PATCH it belongs in the URL). `@JsonKey(includeToJson: false)` keeps it out of `toJson()` automatically.
+
+   I also send `null` instead of `""` for an empty program or logo, so "no logo" is only ever stored one way. All of these are now in one file and covered by tests, instead of being scattered across every screen that builds a Map.
+
+2. **Why should the `Future` passed to `FutureBuilder` be initialized in `initState()` instead of directly inside `build()`, and why should `ApiClient` throw an `ApiException` rather than returning `null` on a non-2xx HTTP response?**
+   `build()` doesn't run just once. It runs again every time something above it changes: opening the drawer, `AuthState` notifying after I log in (the drawer `watch`es it), the keyboard opening, rotating the phone... If I wrote `future: api.getEducations()` inside `build()`, every rebuild would make a brand new request, the spinner would flash again, and I'd be spamming my PWS server for no reason. In `EducationListScreen`, I create the future once in `initState()` and save it in `_educationsFuture`. `FutureBuilder` just listens to it. When I actually want new data (Retry, pull-to-refresh, after adding/editing/deleting), `_reload()` makes a new future inside `setState()` on purpose.
+
+   For errors, `_ensureSuccess` throws `ApiException` for anything that isn't 2xx, and it never returns `null`. That matters for two reasons. First, `FutureBuilder` only goes to `snapshot.hasError` if the future *fails*. If I returned `null` or an empty list, a 500 would just look like "No education records yet.", which is a lie. Now it shows the real message plus a Retry button. Second, the exception carries the `statusCode`, so my form can tell a 401 apart from everything else: 401 means the token is dead, so I call `auth.logout()`, ask the user to log in again and retry once. A 400 shows Django's field message (like "End date can't be before the start date."), and a 403 says I'm not allowed. With a `null` I'd have no idea *why* it failed.
+
+3. **Compare Django's `SessionAuthentication` (from Tutorial 04/07) with DRF's `TokenAuthentication` (from Tutorial 10). Why does myportfolio_mobile use `TokenAuthentication` while keeping `SessionAuthentication` enabled on the Django backend?**
+   Session auth is what my Django website uses (the login from Tutorial 04 and the AJAX from Tutorial 07). When I log in, Django stores the session on the server and the browser keeps a `sessionid` cookie that gets sent automatically with every request. Because it's automatic, another website could trick my browser into sending it, so Django also requires a CSRF token for POST/PATCH/DELETE. My `skills.html` AJAX requests do exactly that: they read the `csrftoken` cookie and send it as `X-CSRFToken`.
+
+   Token auth is what the Flutter app uses. I `POST` my username and password to `/api/v1/auth/token/` once, get a key back, keep it in `AuthState`, and add `Authorization: Token <key>` myself to every write. There's no cookie jar and no CSRF to deal with: since the header is never added automatically, another site can't make my app send it. That's why it fits mobile much better. Logout calls `/api/v1/auth/logout/`, which deletes the token on the server, and deleting it in Django Admin is how I test the 401 flow.
+
+   I keep both because they serve different clients. `DEFAULT_AUTHENTICATION_CLASSES` has `TokenAuthentication` first and then `SessionAuthentication`, so the *same* API views work for the app (token) and for my website and the DRF Browsable API (session + CSRF). If I removed session auth, my website's AJAX and the Browsable API would stop working. If I removed token auth, the app would have to fake cookies and CSRF. The permission rule is the same either way: anyone can read, only the superuser can write.
+
+4. **Explain the roles of the `build` (very_good_workflows) and `build_apk` jobs in your `.github/workflows/main.yaml` pipeline (including what checks very_good_workflows runs under the hood). Why are `*.g.dart` files gitignored even though CI needs them to analyze and build the app?**
+   `.github/workflows/main.yaml` runs on every pull request and on every push to `main`, and it has two jobs:
+   - **`build` (CI):** this uses `very_good_workflows`' `flutter_package.yml`. It installs Flutter and my packages (`flutter pub get`), runs my `setup` step (`dart run build_runner build --delete-conflicting-outputs`), checks formatting with `dart format --set-exit-if-changed`, runs `flutter analyze` (now with my stricter lints), and runs `flutter test` with coverage. `coverage_excludes` skips `**/*.g.dart`, and `min_coverage` is set to `0`, so coverage is reported but doesn't fail the build. The real gate is that all 85 tests pass.
+   - **`build_apk` (CD):** this has `needs: build`, so it only runs if CI passed. It checks out the code, sets up Java 17 and Flutter, runs `flutter pub get` and `build_runner` again, then `flutter build apk --release --dart-define=API_BASE_URL=...` using the repository variable `API_BASE_URL` (my PWS URL). It stops early if that variable is empty, and then uploads the APK as the **app-release-apk** artifact that I can download from the Actions run. The badge at the top of this README shows the result for `main`.
+
+   `*.g.dart` is generated by `build_runner` from my models, so it's not really "my" code. It can always be recreated exactly from `education.dart` / `experience.dart`. If I committed it, it could easily get stale: I change the model, forget to re-run `build_runner`, and the committed `.g.dart` no longer matches. It would also cause annoying merge conflicts in a file nobody edits by hand. So it's ignored (and excluded from `flutter analyze`), and both CI jobs regenerate it before they need it: `build` in its `setup` step and `build_apk` in its own step. That's also why a fresh clone needs `build_runner` before `flutter run`.
+
 ## AI Disclosure
 
 ### Tools Used
 
-| Tool | Version / Model |
-|---|---|
-| Claude App | Claude Opus 5.5 | 
+| Tool | Version / Model | Used for |
+|---|---|---|
+| Claude App | Claude Opus 5.5 | A7/A8 help; A9 planning (reading the brief + my code, writing the phased Claude Code prompt), deployment troubleshooting, and the follow-up Q&A chat in the Prompt Log |
+| Claude Code (VS Code extension) | Claude Opus 5.5 | A9 implementation: backend Education API, Flutter model/screens/form, tests, lints and README drafts, from my phased prompt |
 
 ### Prompt Strategy
 
 Context first, plan before code, one topic per prompt, ask for reviews instead of rewrites, and verify everything myself.
+
+For Assignment 9, I prepared one phased prompt in the Claude app (backend API → Flutter model/screens/form → PATCH/DELETE and lints → README → merge) and gave it to Claude Code. The prompt set rules up front: commits authored only by me with no AI trailers, conventional commits, no `git add -A` (stage files by path), ask me before deploying/merging/deleting/adding dependencies, run the real commands and report their real output instead of claiming success, and keep an honest log of its mistakes for the Limitations section.
 
 
 ### AI-Assisted Parts
@@ -224,11 +290,19 @@ Context first, plan before code, one topic per prompt, ask for reviews instead o
 | Theme fix (A8) | `lib/screens/project_form.dart`, `lib/widgets/left_drawer.dart` | Replaced hard-coded `Colors.indigo` with the theme's primary color | Reviewed |
 | Tests (A8) | `test/education_form_test.dart` | Wrote 13 tests for validators, navigation, error messages, the dialog and small screens | Ran `flutter analyze` and `flutter test` |
 | README (A8) | `README.md` | Made the Assignment 8 template and filled the reflections in my writing style | Checked the answers against my code and edited them |
+| Planning (A9) | - | The Claude app read the brief and my code, picked out that the section must be Education (Experience was already my Tutorial 10 section), noticed `main` was still at A7, and wrote a phased prompt mapped to the checklist and rubric | Decided on Education and the branch/PR flow, set the commit rules, reviewed the plan in plan mode |
+| Deployment (A9) | backend `pws` remote | The Claude app explained the PWS credential prompt and walked me through merging and deploying | Reset my PWS credentials, re-added the `pws` remote, merged backend PR #18 and ran `git push pws main:master` myself |
+| Education API (A9, backend repo) | `main/serializers.py`, `main/api_views.py`, `main/api_urls.py`, `main/tests_api.py` | Claude Code added `EducationSerializer`, the list/detail endpoints and 10 token-auth API tests | Chose Education, reviewed, decided on the PWS deploy, merged |
+| Education model + ApiClient (A9) | `lib/models/education.dart`, `lib/services/api_client.dart` | Claude Code wrote the model (level keys, `yyyy-MM-dd` dates, `null` optionals) and GET/POST/PATCH/DELETE calls | Reviewed the JSON mapping against my Django model |
+| Education screens + form (A9) | `lib/screens/education_*.dart`, `lib/screens/menu.dart`, `lib/widgets/left_drawer.dart` | Claude Code wrote the list/detail screens, connected my A8 form to the API with the 401 retry, added Edit/Delete and the guards | Tested the flow, decided the navigation behavior |
+| Tests + lints (A9) | `test/*.dart`, `analysis_options.yaml` | Claude Code extended the fake backend and wrote the Education tests, added the stricter lint rules and fixed the 13 violations | Ran `flutter analyze` / `flutter test`, checked CI |
+| README (A9) | `README.md` | Claude Code added the badge, setup, endpoint table and the A9 reflections in my writing style | Checked and edited the answers, wrote the Limitations myself |
 
 
 ### Prompt Log
 A7 Link : https://claude.ai/share/e18f44c2-f338-47e5-80f7-91e0b75ae41c
 A8 Link : https://claude.ai/share/45d2121e-f550-4c84-9349-a167540d4003
+A9 Link : https://claude.ai/share/595604f0-de3f-4b0b-b629-a7bca59a7952
 
 ### Limitations of the AI
 
@@ -243,4 +317,16 @@ A8 Link : https://claude.ai/share/45d2121e-f550-4c84-9349-a167540d4003
 
 - **It didn't notice layout bugs until the tests caught them.** The level dropdown overflowed by 14 pixels on a 320px phone (fixed with `isExpanded: true`). The tutorial's `DrawerHeader` has a fixed height, so the title overflowed with bigger text (replaced with a `Container` that grows with its content). Neither of these was in its plan.
 
-All these limitations, I fixed it myself.
+**Assignment 9:**
+
+- **It couldn't deploy, and it didn't know what was actually deployed.** Claude Code tried `git push pws ...`, and the command just hung for over 5 minutes. PWS was waiting for a login popup that a non-interactive session can't answer. When it probed PWS, it found the server was running a *very* old build: `/api/v1/experience/` and even `/api/v1/auth/token/` returned 404. So my Tutorial 10 token API had never actually been live, and my backend `tutorial-10` branch had never been merged into `main`. Neither the AI nor I knew that until it checked. **Manual fix:** I reset my PWS credentials, re-added the `pws` remote, merged backend PR #18 (which brought in `tutorial-10` too) and deployed with `git push pws main:master` myself.
+- **It wrote a confident claim that was false.** Its first doc comment on `Education.logo` said DRF's `URLField` rejects `""`. That's wrong: `blank=True` makes DRF allow blank values. It caught this itself on a second look, before committing, and rewrote the comment with the real reason (I send `null` so "no logo" is only ever stored one way). A reminder that comments can be wrong too, not just code.
+- **Its own tests were wrong several times before they were right.**
+  - A spinner test assumed the fake backend's response would still be pending after two pumps (it wasn't). It was fixed with a `Completer` gate.
+  - The Save tap in the Edit tests kept missing. It first blamed the "logged in" SnackBar covering the bottom of the 800×600 test window and cleared it, but the tap still missed. The real cause, which it only found with a temporary debug print, was that the focused text field auto-scrolled back into view and undid `ensureVisible(Save)`. So its first explanation sounded right but wasn't. Every one of these looked like "my app is broken" until it was traced back to the test.
+- **But the tests also caught a real bug it had written.** On the detail screen, the "deleted"/"updated" SnackBars were queued behind the "logged in" SnackBar, so they showed up about 4 seconds late. It was fixed with `hideCurrentSnackBar()`, the same pattern my forms already used.
+- **Guarding the form broke 8 old tests, and it didn't warn me first.** After the login guard was added, 7 Assignment 8 form tests suddenly landed on the Login screen, and the home test still expected 4 cards instead of 5. I saw a wall of red in my terminal and had to ask what happened. The change was intended, but it should have said so *before* I ran the tests. **Manual fix:** none needed in the code. It updated the tests after I asked.
+- **It struggled with my Windows setup.** `dart run build_runner` failed in Git Bash ("PowerShell executable not found"), a long inline Python heredoc broke with a quoting error, and `gh` wasn't installed. **Manual fix:** I chose not to install `gh`. I open and merge PR #5 in the browser myself, and it checked CI through the public GitHub API instead.
+- **It can't see what I see.** It couldn't run the app on a phone or click through it, it couldn't reach my PWS server from the planning chat, and the Gradle "SDK location not found" warning in my VS Code turned out to be the Gradle extension, not my code (CI built the APK fine).
+
+**My takeaway:** Claude Code was fast and genuinely good at the structured parts: the serializer, the JSON model, the API calls, the test matrix, and even catching the date and level bugs early because it read my real models. Its weak spots were everything *around* the code: credentials, what's actually deployed, my Windows shells, and anything it couldn't run itself. The pattern I noticed is that it never knew what it couldn't reach. Twice it was confidently wrong (the `URLField` comment, the test assumptions) until a real check proved otherwise. So the rules in my prompt (run the real command, report the real output, keep a log of mistakes, ask before push/deploy/merge) mattered more than the code it wrote. The final decisions, the deploy and the merges were mine.

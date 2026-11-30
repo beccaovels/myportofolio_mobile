@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
-import 'package:myportofolio_mobile/widgets/project_card.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:myportofolio_mobile/widgets/project_card.dart';
 import 'package:provider/provider.dart';
 
 /// Home screen of MyPortfolio Mobile.
@@ -19,37 +20,43 @@ class MyHomePage extends StatelessWidget {
   const MyHomePage({super.key});
 
   /// Student ID (NPM) of the portfolio owner.
-  static const String npm = "2506637110";
+  static const String npm = '2506637110';
 
   /// Full name of the portfolio owner.
-  static const String nama = "Rebecca Love Lianov Simanjuntak";
+  static const String nama = 'Rebecca Love Lianov Simanjuntak';
 
   /// PBP class of the portfolio owner.
-  static const String kelas = "KI";
+  static const String kelas = 'KI';
 
   /// Action buttons shown in the grid, each with its own background color.
   /// Declared `const` so the list is created once at compile time (the
   /// actions are static method tear-offs, which are compile-time constants).
   static const List<ItemHomepage> items = [
     ItemHomepage(
-      "View Experience",
+      'View Experience',
       Icons.work,
       Colors.blue,
       action: _openExperienceList,
     ),
     ItemHomepage(
-      "Add Experience",
+      'Add Experience',
       Icons.add_circle,
       Colors.green,
       action: _openExperienceForm,
     ),
     ItemHomepage(
-      "Add Education",
+      'View Education',
+      Icons.menu_book,
+      Colors.indigo,
+      action: _openEducationList,
+    ),
+    ItemHomepage(
+      'Add Education',
       Icons.school,
       Colors.teal,
       action: _openEducationForm,
     ),
-    ItemHomepage("Logout", Icons.logout, Colors.red, action: _logout),
+    ItemHomepage('Logout', Icons.logout, Colors.red, action: _logout),
   ];
 
   /// Public: anyone can browse the experience list.
@@ -63,12 +70,17 @@ class MyHomePage extends StatelessWidget {
   static Future<void> _openExperienceForm(BuildContext context) =>
       pushIfLoggedIn(context, const ExperienceFormPage());
 
-  /// Local form from Assignment 8 (not connected to the API yet).
-  static Future<void> _openEducationForm(BuildContext context) =>
+  /// Public: anyone can browse the education list (Assignment 9).
+  static Future<void> _openEducationList(BuildContext context) =>
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const EducationFormPage()),
+        MaterialPageRoute(builder: (_) => const EducationListScreen()),
       );
+
+  /// Protected: the Assignment 8 form now POSTs to the API with the token,
+  /// so it asks the user to log in first, like Add Experience.
+  static Future<void> _openEducationForm(BuildContext context) =>
+      pushIfLoggedIn(context, const EducationFormPage());
 
   /// Revokes the token and tells the user what happened.
   static Future<void> _logout(BuildContext context) async {

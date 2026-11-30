@@ -1,12 +1,11 @@
-// Tests for the Add Education form (Assignment 8): validators, navigation
-// from the action card and the drawer, validation errors, and the summary
-// dialog.
+// Tests for the Add Education form (Assignment 8, connected to the API in
+// Assignment 9): validators, guarded navigation from the action card and
+// the drawer, validation errors, and the confirmation dialog.
 //
 // Run with: flutter test
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/main.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
@@ -20,14 +19,21 @@ Future<void> openDrawer(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Starts the app and opens the Education form from its action card.
-Future<void> openFormFromCard(WidgetTester tester) async {
-  await tester.pumpWidget(MyApp(apiClient: FakeBackend().apiClient));
+/// Starts the app, taps the Add Education card and logs in (the form is
+/// guarded since Assignment 9), ending on the form.
+Future<void> openFormFromCard(
+  WidgetTester tester, {
+  FakeBackend? backend,
+}) async {
+  await tester.pumpWidget(
+    MyApp(apiClient: (backend ?? FakeBackend()).apiClient),
+  );
   // On small screens the card is below the fold, so scroll to it first.
   await tester.ensureVisible(find.text('Add Education'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Add Education'));
   await tester.pumpAndSettle();
+  await logIn(tester);
   // The card's SnackBar would sit on top of the Save button on short test
   // screens for 4 seconds; remove it so taps reach the form.
   tester
@@ -125,6 +131,7 @@ void main() {
       expect(find.text('Add Experience'), findsWidgets);
       await tester.tap(find.widgetWithText(ListTile, 'Add Education'));
       await tester.pumpAndSettle();
+      await logIn(tester); // guarded: Login comes first
 
       expect(find.byType(EducationFormPage), findsOneWidget);
       expect(find.text('Add Education'), findsOneWidget); // AppBar title
@@ -180,7 +187,7 @@ void main() {
       );
     });
 
-    testWidgets('valid input shows a summary dialog, OK returns to the form', (
+    testWidgets('valid input is saved, Add another returns to the form', (
       tester,
     ) async {
       await openFormFromCard(tester);
@@ -234,8 +241,8 @@ void main() {
       );
       expect(dialogText(), contains('End date: Present (ongoing)'));
 
-      // OK closes the dialog and leaves the user on a cleared form.
-      await tester.tap(find.text('OK'));
+      // Add another closes the dialog and leaves the user on a cleared form.
+      await tester.tap(find.text('Add another'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(EducationFormPage), findsOneWidget);

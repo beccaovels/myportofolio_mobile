@@ -12,12 +12,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/main.dart';
-import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/screens/experience_detail_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
 
 import 'test_helpers.dart';
 
@@ -34,18 +34,6 @@ Future<void> tapCard(
   tester
       .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
       .removeCurrentSnackBar();
-  await tester.pumpAndSettle();
-}
-
-/// Fills in the login screen and submits it.
-Future<void> logIn(
-  WidgetTester tester, {
-  String username = 'owner',
-  String password = 'secret',
-}) async {
-  await tester.enterText(find.byKey(const Key('usernameField')), username);
-  await tester.enterText(find.byKey(const Key('passwordField')), password);
-  await tester.tap(find.byKey(const Key('loginButton')));
   await tester.pumpAndSettle();
 }
 

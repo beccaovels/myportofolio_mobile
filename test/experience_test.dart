@@ -37,18 +37,6 @@ Future<void> tapCard(
   await tester.pumpAndSettle();
 }
 
-/// Fills in the login screen and submits it.
-Future<void> logIn(
-  WidgetTester tester, {
-  String username = 'owner',
-  String password = 'secret',
-}) async {
-  await tester.enterText(find.byKey(const Key('usernameField')), username);
-  await tester.enterText(find.byKey(const Key('passwordField')), password);
-  await tester.tap(find.byKey(const Key('loginButton')));
-  await tester.pumpAndSettle();
-}
-
 Future<void> openDrawer(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Open navigation menu'));
   await tester.pumpAndSettle();

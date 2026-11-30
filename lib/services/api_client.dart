@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/education.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
 
 /// Thrown when the API answers with a non-2xx status code.
@@ -104,6 +105,42 @@ class ApiClient {
     );
     _ensureSuccess(response);
     return Experience.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  /// `GET /api/v1/education/` (public, no token needed).
+  ///
+  /// Only `Accept` is sent: reading is public, and leaving the
+  /// `Authorization` header out means an expired token can never turn a
+  /// public read into a 401.
+  Future<List<Education>> getEducations() async {
+    final response = await _client.get(
+      _uri('/api/v1/education/'),
+      headers: const {'Accept': 'application/json'},
+    );
+    _ensureSuccess(response);
+
+    final decoded = jsonDecode(response.body) as List<dynamic>;
+    return decoded
+        .map((item) => Education.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// `POST /api/v1/education/` with `Authorization: Token <token>`.
+  /// Only the portfolio owner (superuser) may create; returns the saved
+  /// entry as the server stored it (with its new id).
+  Future<Education> createEducation(
+    Education education, {
+    required String token,
+  }) async {
+    final response = await _client.post(
+      _uri('/api/v1/education/'),
+      headers: {..._jsonHeaders, 'Authorization': 'Token $token'},
+      body: jsonEncode(education.toJson()),
+    );
+    _ensureSuccess(response);
+    return Education.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
   }
